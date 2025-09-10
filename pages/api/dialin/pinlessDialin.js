@@ -2,6 +2,8 @@
 import { logger } from '../../../lib/utils';
 import axios from 'axios';
 import crypto from 'crypto';
+import { addLog } from '../../debug/logs';
+import { n8nLogger } from '../../../lib/n8n-logger';
 
 const validateSignature = (body, signature, timestamp, secret) => {
   if (!signature || !timestamp || !secret) return true; // optioneel overslaan
@@ -21,17 +23,43 @@ export default async function handler(req, res) {
 
   try {
     const rawBody = JSON.stringify(req.body);
+    
+    // Log incoming request
+    logger.info('📥 Incoming request to /api/dialin/pinlessDialin');
+    logger.info('Headers:', req.headers);
+    logger.info('Body:', req.body);
+    
+    // Also add to debug logs
+    addLog('request', '📥 Incoming request', { headers: req.headers, body: req.body });
+    
+    // Send to n8n
+    n8nLogger.info('incoming_request', '📥 Incoming request to pinlessDialin', {
+      headers: req.headers,
+      body: req.body,
+      rawBody: rawBody
+    }, {
+      endpoint: '/api/dialin/pinlessDialin',
+      method: req.method
+    });
 
     // (optioneel) HMAC-check
     const signature = req.headers['x-pinless-signature'];
     const timestamp = req.headers['x-pinless-timestamp'];
     if (signature && timestamp) {
+      logger.info('🔐 Validating HMAC signature');
       const ok = validateSignature(rawBody, signature, timestamp, process.env.PINLESS_HMAC_SECRET);
-      if (!ok) return res.status(401).json({ error: 'Invalid signature' });
+      if (!ok) {
+        logger.error('❌ Invalid HMAC signature');
+        return res.status(401).json({ error: 'Invalid signature' });
+      }
+      logger.info('✅ HMAC signature valid');
     }
 
     // Test ping
-    if (req.body?.test === 'test') return res.status(200).json({ test: true });
+    if (req.body?.test === 'test') {
+      logger.info('🏓 Test ping received');
+      return res.status(200).json({ test: true });
+    }
 
     const { To, From, callId, callDomain, sipHeaders, dialout_settings, voicemail_detection, call_transfer } = req.body;
 
@@ -82,16 +110,56 @@ export default async function handler(req, res) {
       'Content-Type': 'application/json',
     };
 
+    logger.info('🚀 Calling Pipecat Cloud API:', url);
+    logger.info('Payload:', JSON.stringify(payload, null, 2));
+    
     const { data } = await axios.post(url, payload, { headers });
+    
+    logger.info('✅ Pipecat Cloud Response:', JSON.stringify(data, null, 2));
+    addLog('pipecat_response', '✅ Pipecat Cloud Response', data);
+    
+    // Send to n8n
+    n8nLogger.info('pipecat_response', '✅ Received response from Pipecat Cloud', data, {
+      endpoint: '/api/dialin/pinlessDialin',
+      agentName: agentName
+    });
 
 // BELANGRIJK: vlakke response voor Daily
-    return res.status(200).json({
+    const response = {
       dailyRoom: data.dailyRoom,
       dailyToken: data.dailyToken,
       sessionId: data.sessionId,
+    };
+    
+    logger.info('📤 Sending response to client:', JSON.stringify(response, null, 2));
+    addLog('response', '📤 Response sent to client', response);
+    
+    // Send to n8n
+    n8nLogger.info('api_response', '📤 Sending response to Daily/client', response, {
+      endpoint: '/api/dialin/pinlessDialin',
+      statusCode: 200
     });
+    
+    return res.status(200).json(response);
 
   } catch (err) {
+    logger.error('❌ Error occurred:', err.message);
+    logger.error('Error details:', err?.response?.data || err.stack);
+    addLog('error', '❌ Error occurred', { 
+      message: err.message, 
+      details: err?.response?.data || err.stack 
+    });
+    
+    // Send error to n8n
+    n8nLogger.error('api_error', '❌ Error in pinlessDialin endpoint', {
+      message: err.message,
+      statusCode: err?.response?.status,
+      details: err?.response?.data,
+      stack: err.stack
+    }, {
+      endpoint: '/api/dialin/pinlessDialin'
+    });
+    
     const status = err?.response?.status || 500;
     const detail = err?.response?.data || { error: err.message };
     return res.status(status).json(detail);
