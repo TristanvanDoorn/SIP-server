@@ -1,6 +1,7 @@
 import { logger } from '../../lib/utils'; 
 import axios from 'axios';
 import crypto from 'crypto';
+import { n8nLogger } from '../../lib/n8n-logger';
 
 const validateSignature = (body, signature, timestamp, secret) => {
   // Skip if any required fields are missing
@@ -41,6 +42,15 @@ export default async function handler(req, res) {
     
     const rawBody = JSON.stringify(req.body);
     logger.info(`Raw body: ${rawBody}`);
+    
+    // Send to n8n
+    n8nLogger.info('incoming_request', '📥 Incoming request to /api/dial', {
+      headers: req.headers,
+      body: req.body
+    }, {
+      endpoint: '/api/dial',
+      method: req.method
+    });
 
     const signature = req.headers['x-pinless-signature'];
     const timestamp = req.headers['x-pinless-timestamp'];
