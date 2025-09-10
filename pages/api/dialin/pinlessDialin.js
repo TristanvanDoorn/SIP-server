@@ -2,7 +2,6 @@
 import { logger } from '../../../lib/utils';
 import axios from 'axios';
 import crypto from 'crypto';
-import { addLog } from '../../debug/logs';
 import { n8nLogger } from '../../../lib/n8n-logger';
 
 const validateSignature = (body, signature, timestamp, secret) => {
@@ -28,9 +27,6 @@ export default async function handler(req, res) {
     logger.info('📥 Incoming request to /api/dialin/pinlessDialin');
     logger.info('Headers:', req.headers);
     logger.info('Body:', req.body);
-    
-    // Also add to debug logs
-    addLog('request', '📥 Incoming request', { headers: req.headers, body: req.body });
     
     // Send to n8n
     n8nLogger.info('incoming_request', '📥 Incoming request to pinlessDialin', {
@@ -116,7 +112,6 @@ export default async function handler(req, res) {
     const { data } = await axios.post(url, payload, { headers });
     
     logger.info('✅ Pipecat Cloud Response:', JSON.stringify(data, null, 2));
-    addLog('pipecat_response', '✅ Pipecat Cloud Response', data);
     
     // Send to n8n
     n8nLogger.info('pipecat_response', '✅ Received response from Pipecat Cloud', data, {
@@ -132,7 +127,6 @@ export default async function handler(req, res) {
     };
     
     logger.info('📤 Sending response to client:', JSON.stringify(response, null, 2));
-    addLog('response', '📤 Response sent to client', response);
     
     // Send to n8n
     n8nLogger.info('api_response', '📤 Sending response to Daily/client', response, {
@@ -145,10 +139,6 @@ export default async function handler(req, res) {
   } catch (err) {
     logger.error('❌ Error occurred:', err.message);
     logger.error('Error details:', err?.response?.data || err.stack);
-    addLog('error', '❌ Error occurred', { 
-      message: err.message, 
-      details: err?.response?.data || err.stack 
-    });
     
     // Send error to n8n
     n8nLogger.error('api_error', '❌ Error in pinlessDialin endpoint', {
