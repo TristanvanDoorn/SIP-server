@@ -1,4 +1,4 @@
-import { setAgentName } from '../../../lib/supabase';
+import { createClient } from '@supabase/supabase-js';
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -15,11 +15,31 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid agent_name' });
   }
 
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_ANON_KEY;
+
+  if (!supabaseUrl || !supabaseKey) {
+    return res.status(500).json({
+      error: 'Supabase not configured',
+      hasUrl: !!supabaseUrl,
+      hasKey: !!supabaseKey,
+    });
+  }
+
   try {
-    await setAgentName(agent_name.trim());
-    return res.status(200).json({ success: true, agent_name: agent_name.trim() });
+    const supabase = createClient(supabaseUrl, supabaseKey);
+    const { data, error } = await supabase
+      .from('config')
+      .update({ value: agent_name.trim(), updated_at: new Date().toISOString() })
+      .eq('key', 'agent_name')
+      .select();
+
+    if (error) {
+      return res.status(500).json({ error: 'Supabase error', details: error.message, code: error.code });
+    }
+
+    return res.status(200).json({ success: true, agent_name: agent_name.trim(), data });
   } catch (error) {
-    console.error('Failed to update agent name:', error);
-    return res.status(500).json({ error: 'Failed to update agent name', details: error.message || String(error) });
+    return res.status(500).json({ error: 'Unexpected error', details: error.message, stack: error.stack });
   }
 }
