@@ -1,7 +1,8 @@
-import { logger } from '../../lib/utils'; 
+import { logger } from '../../lib/utils';
 import axios from 'axios';
 import crypto from 'crypto';
 import { n8nLogger } from '../../lib/n8n-logger';
+import { getAgentName } from '../../lib/supabase';
 
 const validateSignature = (body, signature, timestamp, secret) => {
   // Skip if any required fields are missing
@@ -136,7 +137,7 @@ export default async function handler(req, res) {
 
     // Get Daily API key and agent name from environment variables
     const pccApiKey = process.env.PIPECAT_CLOUD_API_KEY;
-    const agentName = process.env.AGENT_NAME || 'my-first-agent';
+    const agentName = await getAgentName();
 
     if (!pccApiKey) {
       throw new Error('PIPECAT_CLOUD_API_KEY environment variable is not set');

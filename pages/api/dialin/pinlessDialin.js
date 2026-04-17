@@ -3,6 +3,7 @@ import { logger } from '../../../lib/utils';
 import axios from 'axios';
 import crypto from 'crypto';
 import { n8nLogger } from '../../../lib/n8n-logger';
+import { getAgentName } from '../../../lib/supabase';
 
 // Helper to mask Authorization headers in logs
 const maskAuth = (hdrs = {}) => {
@@ -107,7 +108,7 @@ export default async function handler(req, res) {
 
     // Call naar Pipecat Cloud {agent}/start
     const pccApiKey = process.env.PIPECAT_CLOUD_API_KEY;
-    const agentName = process.env.AGENT_NAME || 'my-first-agent';
+    const agentName = await getAgentName();
     const url = `https://api.pipecat.daily.co/v1/public/${agentName}/start`;
 
     const payload = {
