@@ -19,6 +19,7 @@ export default async function handler(req, res) {
     await setAgentName(agent_name.trim());
     return res.status(200).json({ success: true, agent_name: agent_name.trim() });
   } catch (error) {
-    return res.status(500).json({ error: 'Failed to update agent name' });
+    console.error('Failed to update agent name:', error);
+    return res.status(500).json({ error: 'Failed to update agent name', details: error.message || String(error) });
   }
 }
